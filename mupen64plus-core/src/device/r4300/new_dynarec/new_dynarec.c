@@ -9438,6 +9438,13 @@ int new_recompile_block(int addr)
         if(stop_after_jal) done=1;
         // Stop on BREAK
         if((source[i+1]&0xfc00003f)==0x0d) done=1;
+        // Stop if we're compiling junk: a jump in a JAL's delay slot, as in the J/JR case above
+        if(type==UJUMP||type==CJUMP||type==SJUMP||type==RJUMP||type==FJUMP)
+        {
+          done=stop_after_jal=1;
+          itype[i]=NOP;
+          DebugMessage(M64MSG_VERBOSE, "Disabled speculative precompilation");
+        }
       }
       // Don't recompile stuff that's already compiled
       if(check_addr(start+i*4+4)) done=1;
@@ -9448,6 +9455,8 @@ int new_recompile_block(int addr)
     assert(i<MAXBLOCK-1);
     if(start+i*4==pagelimit-4) done=1;
     assert(start+i*4<pagelimit);
+    // Never end the block between a branch and its delay slot (the slot needs row MAXBLOCK-1)
+    if (i>=MAXBLOCK-2&&itype[i]!=UJUMP&&itype[i]!=CJUMP&&itype[i]!=SJUMP&&itype[i]!=RJUMP&&itype[i]!=FJUMP) done=1;
     if (i==MAXBLOCK-1) done=1;
     // Stop if we're compiling junk
     if(itype[i]==NI&&opcode[i]==0x11) {
